@@ -1,50 +1,69 @@
-# Welcome to your Expo app 👋
+# Timebox - Passwordless Auth App
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+React Native assignment: Email + OTP login with session tracking.
 
-## Get started
-
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Setup
 
 ```bash
-npm run reset-project
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Then press `a` for Android or `i` for iOS simulator.
 
-## Learn more
+## Flow
 
-To learn more about developing your project with Expo, look at the following resources:
+1. **Login** → Enter email → Tap "Send OTP"
+2. **OTP** → Enter 6-digit code → Tap "Verify"
+3. **Session** → See duration (mm:ss) → Tap "Logout"
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+---
 
-## Join the community
+## Documentation (Assignment)
 
-Join our community of developers creating universal apps.
+### 1. OTP Logic and Expiry Handling
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- **Generation**: 6-digit random number (100000–999999) via `generateOtp()` in `src/services/otpManager.ts`
+- **Storage**: Stored per email in `otpStore` (in-memory Map)
+- **Expiry**: 60 seconds from `generatedAt`. On each validation, we check `Date.now() - generatedAt > 60000`
+- **Max attempts**: 3. Each wrong attempt increments `attempts`; after 3, status is `exceeded`
+- **Resend**: New OTP invalidates the old one and resets `attempts` to 0
+
+### 2. Data Structures Used and Why
+
+| Structure | Why |
+|-----------|-----|
+| `OtpRecord` (`code`, `generatedAt`, `attempts`) | Stores OTP plus metadata for expiry and attempt checks |
+| `OtpStore` (`{ [email]: OtpRecord }`) | Per-email storage as required; quick lookup by email |
+| `SessionInfo` (`email`, `startTime`) | Session screen needs email and start time for timer |
+
+### 3. External SDK: AsyncStorage
+
+- **Chosen**: `@react-native-async-storage/async-storage`
+- **Reason**: No setup or API keys; can be used for event logging and persistence
+- **Usage**: Logs these events to `@timebox_events`: OTP generated, validation success/failure, logout
+- **Docs**: [AsyncStorage docs](https://react-native-async-storage.github.io/async-storage/)
+
+### 4. GPT vs Own Implementation
+
+- **GPT helped with**: Project structure, boilerplate, and some patterns
+- **Own understanding**: OTP rules (expiry, attempts, per-email), `useRef` for stable session start time, `useEffect` cleanup for timer, event logging flow
+
+---
+
+## Project Structure
+
+```
+src/
+├── screens/
+│   ├── LoginScreen.tsx
+│   ├── OtpScreen.tsx
+│   └── SessionScreen.tsx
+├── hooks/
+│   └── useSessionTimer.ts
+├── services/
+│   ├── otpManager.ts
+│   └── analytics.ts
+└── types/
+    └── auth.ts
+```
